@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#0F1B2D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HadirKkq">
+<title>HadirKkq — Sistem Kehadiran NFC</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy: #0F1B2D;
+  --navy-mid: #162236;
+  --navy-card: #1A2B42;
+  --navy-light: #1E3450;
+  --teal: #00D4AA;
+  --teal-dim: #00b891;
+  --teal-glow: rgba(0,212,170,0.15);
+  --teal-glow-strong: rgba(0,212,170,0.3);
+  --amber: #F59E0B;
+  --amber-dim: rgba(245,158,11,0.15);
+  --red: #EF4444;
+  --red-dim: rgba(239,68,68,0.15);
+  --blue: #3B82F6;
+  --blue-dim: rgba(59,130,246,0.12);
+  --white: #F0F4F8;
+  --white-dim: rgba(240,244,248,0.6);
+  --white-faint: rgba(240,244,248,0.08);
+  --border: rgba(0,212,170,0.12);
+  --border-subtle: rgba(240,244,248,0.06);
+  --font: 'Inter', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+html, body {
+  height: 100%;
+  background: var(--navy);
+  color: var(--white);
+  font-family: var(--font);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--navy); }
+::-webkit-scrollbar-thumb { background: var(--navy-light); border-radius: 2px; }
+
+/* ─── APP SHELL ─── */
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── TOPBAR ─── */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: rgba(15,27,45,0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hamburger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--white-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--white);
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.hamburger:hover {
+  background: var(--teal-glow);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.hamburger:active {
+  transform: scale(0.95);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--teal), #0099ff);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+
+.brand-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.brand-name span { color: var(--teal); }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sync-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 14px;
+  background: var(--teal-glow);
+  border: 1px solid var(--teal);
+  border-radius: 20px;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+}
+
+.sync-btn:hover { background: var(--teal-glow-strong); }
+.sync-btn.syncing svg { animation: spin 1s linear infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.time-chip {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--white-dim);
+  background: var(--white-faint);
+  padding: 4px 10px;
+  border-radius: 12px;
+}
+
+/* ─── PAGES ─── */
+.page {
+  display: none;
+  padding-top: 76px;
+  padding-bottom: 88px;
+  min-height: 100vh;
+}
+
+.page.active { display: block; }
+
+.page-content {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* ─── NFC SCANNER PAGE ─── */
+.session-bar {
+  background: var(--navy-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.session-info { flex: 1; }
+.session-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+
+.session-detail {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--white);
+}
+
+.session-config-btn {
+  padding: 8px 16px;
+  background: var(--white-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--white-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+}
+
+.session-config-btn:hover {
+  background: var(--teal-glow);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+/* NFC Tap Zone */
+.nfc-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px;
+  margin-bottom: 20px;
+}
+
+.nfc-ring-outer {
+  position: relative;
+  width: 220px; height: 220px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.nfc-ripple {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid var(--teal);
+  opacity: 0;
+  animation: nfc-ripple 2.5s ease-out infinite;
+}
+
+.nfc-ripple:nth-child(1) { width: 100%; height: 100%; animation-delay: 0s; }
+.nfc-ripple:nth-child(2) { width: 75%; height: 75%; animation-delay: 0.5s; }
+.nfc-ripple:nth-child(3) { width: 50%; height: 50%; animation-delay: 1s; }
+
+@keyframes nfc-ripple {
+  0% { transform: scale(0.8); opacity: 0.6; }
+  100% { transform: scale(1.2); opacity: 0; }
+}
+
+.nfc-core {
+  position: relative;
+  z-index: 2;
+  width: 120px; height: 120px;
+  background: linear-gradient(135deg, var(--navy-light) 0%, var(--navy-card) 100%);
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px;
+  box-shadow: 0 0 40px var(--teal-glow-strong), inset 0 0 20px rgba(0,212,170,0.05);
+  transition: all 0.3s;
+}
+
+.nfc-core.tap-success {
+  border-color: var(--teal);
+  box-shadow: 0 0 60px rgba(0,212,170,0.5), inset 0 0 30px rgba(0,212,170,0.1);
+  animation: success-pulse 0.6s ease;
+}
+
+.nfc-core.tap-fail {
+  border-color: var(--red);
+  box-shadow: 0 0 40px rgba(239,68,68,0.4);
+  animation: fail-shake 0.4s ease;
+}
+
+@keyframes success-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes fail-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.nfc-icon { font-size: 32px; }
+.nfc-label { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--teal); }
+
+.nfc-instruction {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.nfc-instruction-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.nfc-instruction-sub {
+  font-size: 13px;
+  color: var(--white-dim);
+  line-height: 1.5;
+}
+
+/* Status Toast */
+.tap-result {
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  display: none;
+  align-items: center;
+  gap: 14px;
+  animation: slide-up 0.3s ease;
+}
+
+.tap-result.show { display: flex; }
+.tap-result.success { background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.3); }
+.tap-result.fail { background: var(--red-dim); border: 1px solid rgba(239,68,68,0.3); }
+.tap-result.duplicate { background: var(--amber-dim); border: 1px solid rgba(245,158,11,0.3); }
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tap-result-icon { font-size: 28px; }
+
+.tap-result-name { font-size: 16px; font-weight: 700; }
+.tap-result-detail { font-size: 12px; color: var(--white-dim); margin-top: 2px; }
+.tap-result-class { font-size: 11px; font-family: var(--mono); color: var(--teal); margin-top: 3px; }
+
+/* Today's counter */
+.today-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.stat-mini {
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 14px;
+  text-align: center;
+}
+
+.stat-mini-num {
+  font-size: 28px;
+  font-weight: 800;
+  font-family: var(--mono);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-mini-num.teal { color: var(--teal); }
+.stat-mini-num.amber { color: var(--amber); }
+.stat-mini-num.red { color: var(--red); }
+
+.stat-mini-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--white-dim);
+}
+
+/* Recent list */
+.recent-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--white-dim);
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recent-item {
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: slide-up 0.25s ease;
+}
+
+.recent-avatar {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--teal), #0099ff);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--navy);
+  flex-shrink: 0;
+}
+
+.recent-info { flex: 1; min-width: 0; }
+.recent-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-class { font-size: 11px; color: var(--white-dim); font-family: var(--mono); }
+
+.recent-time {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+/* ─── MODAL ─── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--navy-mid);
+  border: 1px solid var(--border);
+  border-radius: 24px 24px 0 0;
+  width: 100%;
+  max-width: 540px;
+  padding: 24px 24px calc(24px + env(safe-area-inset-bottom));
+  animation: modal-up 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modal-up {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-handle {
+  width: 40px; height: 4px;
+  background: var(--white-faint);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 20px;
+}
+
+.form-group { margin-bottom: 16px; }
+.form-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--white-dim);
+  margin-bottom: 8px;
+  display: block;
+}
+
+.form-select, .form-input {
+  width: 100%;
+  padding: 12px 16px;
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  color: var(--white);
+  font-size: 15px;
+  font-family: var(--font);
+  transition: all 0.2s;
+  appearance: none;
+}
+
+.form-select:focus, .form-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-glow);
+}
+
+.perjumpaan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.perj-btn {
+  padding: 12px 8px;
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--white-dim);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: var(--font);
+}
+
+.perj-btn:hover { border-color: var(--teal); color: var(--teal); background: var(--teal-glow); }
+.perj-btn.active { background: var(--teal); border-color: var(--teal); color: var(--navy); }
+
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  background: var(--teal);
+  border: none;
+  border-radius: 12px;
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+  margin-top: 8px;
+}
+
+.btn-primary:hover { background: var(--teal-dim); transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }
+
+/* ─── STATISTIK PAGE ─── */
+.stats-header {
+  background: var(--navy-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.stats-perj-selector {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+}
+
+.stats-perj-selector::-webkit-scrollbar { display: none; }
+
+.perj-chip {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  background: var(--white-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  color: var(--white-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: var(--font);
+}
+
+.perj-chip.active {
+  background: var(--teal-glow);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.stats-overview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.stat-card-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--white-dim);
+  margin-bottom: 8px;
+}
+
+.stat-card-num {
+  font-size: 32px;
+  font-weight: 900;
+  font-family: var(--mono);
+  line-height: 1;
+}
+
+.stat-card-num.teal { color: var(--teal); }
+.stat-card-num.amber { color: var(--amber); }
+.stat-card-num.red { color: var(--red); }
+
+.stat-card-sub {
+  font-size: 11px;
+  color: var(--white-dim);
+  margin-top: 4px;
+}
+
+/* Progress bar */
+.progress-section { margin-bottom: 20px; }
+.progress-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--white-dim); margin-bottom: 12px;
+}
+
+.progress-bar-wrap {
+  background: var(--white-faint);
+  border-radius: 6px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), #0099ff);
+  border-radius: 6px;
+  transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Student list */
+.student-filter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-chip {
+  padding: 6px 14px;
+  background: var(--white-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  color: var(--white-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: all 0.15s;
+}
+
+.filter-chip.active {
+  background: var(--blue-dim);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.student-table {
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.student-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.15s;
+}
+
+.student-row:last-child { border-bottom: none; }
+.student-row:hover { background: var(--white-faint); }
+
+.student-num {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--white-dim);
+  width: 24px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.student-avatar-sm {
+  width: 34px; height: 34px;
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy);
+  flex-shrink: 0;
+}
+
+.student-name-wrap { flex: 1; min-width: 0; }
+.student-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.student-id { font-size: 11px; color: var(--white-dim); font-family: var(--mono); }
+
+.attendance-dots {
+  display: flex; gap: 3px;
+  flex-shrink: 0;
+}
+
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+
+.dot.hadir { background: var(--teal); }
+.dot.absent { background: var(--border-subtle); border: 1px solid var(--border); }
+.dot.future { background: transparent; border: 1px dashed var(--border-subtle); }
+
+.hadir-badge {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--mono);
+  padding: 3px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.hadir-badge.high { background: rgba(0,212,170,0.15); color: var(--teal); }
+.hadir-badge.mid { background: var(--amber-dim); color: var(--amber); }
+.hadir-badge.low { background: var(--red-dim); color: var(--red); }
+
+/* ─── SETTINGS PAGE ─── */
+.settings-section { margin-bottom: 24px; }
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--teal);
+  margin-bottom: 12px;
+}
+
+.settings-card {
+  background: var(--navy-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background 0.15s;
+  cursor: pointer;
+}
+
+.settings-row:last-child { border-bottom: none; }
+.settings-row:hover { background: var(--white-faint); }
+
+.settings-icon {
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.settings-icon.teal { background: var(--teal-glow); }
+.settings-icon.amber { background: var(--amber-dim); }
+.settings-icon.blue { background: var(--blue-dim); }
+.settings-icon.red { background: var(--red-dim); }
+
+.settings-text { flex: 1; }
+.settings-label { font-size: 14px; font-weight: 600; }
+.settings-desc { font-size: 12px; color: var(--white-dim); margin-top: 2px; }
+
+.settings-arrow { color: var(--white-dim); font-size: 18px; }
+
+.gsheet-status {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.status-dot.connected { background: var(--teal); }
+.status-dot.disconnected { background: var(--red); animation: none; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.input-wrap { position: relative; }
+.input-wrap .form-input { padding-right: 44px; }
+.input-action {
+  position: absolute; right: 12px; top: 50%;
+  transform: translateY(-50%);
+  background: none; border: none;
+  color: var(--teal); font-size: 18px; cursor: pointer;
+}
+
+/* Toggle */
+.toggle-switch {
+  width: 44px; height: 24px;
+  background: var(--border-subtle);
+  border-radius: 12px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+
+.toggle-switch.on { background: var(--teal); }
+.toggle-knob {
+  position: absolute;
+  width: 18px; height: 18px;
+  background: white;
+  border-radius: 50%;
+  top: 3px; left: 3px;
+  transition: transform 0.3s;
+}
+
+.toggle-switch.on .toggle-knob { transform: translateX(20px); }
+
+/* ─── EMPTY STATE ─── */
+.empty-state {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--white-dim);
+}
+
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--white); }
+.empty-desc { font-size: 13px; line-height: 1.5; }
+
+/* ─── NOTIFICATION ─── */
+.notification {
+  position: fixed;
+  top: 70px; left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  z-index: 300;
+  background: var(--navy-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  opacity: 0;
+  transition: all 0.3s;
+  white-space: nowrap;
+  max-width: 90vw;
+}
+
+.notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.notification.success { border-color: var(--teal); color: var(--teal); }
+.notification.error { border-color: var(--red); color: var(--red); }
+.notification.info { border-color: var(--blue); color: var(--blue); }
+
+/* ─── DRAWER ─── */
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.drawer-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 160;
+  width: 280px;
+  max-width: 85vw;
+  background: var(--navy-mid);
+  border-right: 1px solid var(--border);
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  min-height: 60px;
+}
+
+.drawer-header .brand-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.drawer-header .brand-name {
+  flex: 1;
+  font-size: 16px;
+}
+
+.drawer-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--white-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--white-dim);
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.drawer-close:hover {
+  background: var(--red-dim);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.drawer-nav {
+  flex: 1;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--white-dim);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font);
+  text-align: left;
+  width: 100%;
+}
+
+.drawer-item:hover {
+  background: var(--white-faint);
+  color: var(--white);
+}
+
+.drawer-item.active {
+  background: var(--teal-glow);
+  color: var(--teal);
+}
+
+.drawer-item svg {
+  flex-shrink: 0;
+}
+
+.drawer-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.drawer-version {
+  font-size: 11px;
+  color: var(--white-dim);
+  text-align: center;
+  font-family: var(--mono);
+}
+
+body.drawer-open {
+  overflow: hidden;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="hamburger" id="menuToggle" aria-label="Buka menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+    <div class="topbar-brand">
+      <div class="brand-icon">📡</div>
+      <div class="brand-name">Hadir<span>Kkq</span></div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="time-chip" id="liveClock"></div>
+    <button class="sync-btn" id="syncBtn" onclick="syncToGSheet()" style="position:relative">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+        <path d="M23 4v6h-6M1 20v-6h6"/>
+        <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+      </svg>
+      Sync GSheet
+      <span id="queueBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#F59E0B;color:#0F1B2D;font-size:10px;font-weight:800;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-family:var(--mono)"></span>
+    </button>
+  </div>
+</div>
+
+<!-- PAGES -->
+<div id="app">
+
+  <!-- PAGE 1: IMBAS NFC -->
+  <div class="page active" id="page-scan">
+    <div class="page-content">
+
+      <!-- Session Bar -->
+      <div class="session-bar">
+        <div class="session-info">
+          <div class="session-label">Sesi Semasa</div>
+          <div class="session-detail" id="sessionDetail">Perjumpaan 1 — Tiada tarikh</div>
+        </div>
+        <button class="session-config-btn" onclick="openSessionModal()">⚙ Tetapkan</button>
+      </div>
+
+      <!-- NFC Zone -->
+      <div class="nfc-zone">
+        <div class="nfc-ring-outer">
+          <div class="nfc-ripple"></div>
+          <div class="nfc-ripple"></div>
+          <div class="nfc-ripple"></div>
+          <div class="nfc-core" id="nfcCore">
+            <div class="nfc-icon">📡</div>
+            <div class="nfc-label">NFC</div>
+          </div>
+        </div>
+        <div class="nfc-instruction">
+          <div class="nfc-instruction-title">Dekatkan Kad Pelajar</div>
+          <div class="nfc-instruction-sub">Gunakan kad Q-Tracker yang sama<br>untuk daftar kehadiran</div>
+        </div>
+      </div>
+
+      <!-- Tap Result -->
+      <div class="tap-result" id="tapResult">
+        <div class="tap-result-icon" id="tapIcon">✅</div>
+        <div>
+          <div class="tap-result-name" id="tapName">—</div>
+          <div class="tap-result-detail" id="tapDetail">—</div>
+          <div class="tap-result-class" id="tapClass">—</div>
+        </div>
+      </div>
+
+      <!-- Today Stats -->
+      <div class="today-stats">
+        <div class="stat-mini">
+          <div class="stat-mini-num teal" id="todayHadir">0</div>
+          <div class="stat-mini-label">Hadir</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-mini-num amber" id="todayAbsent">0</div>
+          <div class="stat-mini-label">Belum Tap</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-mini-num" id="todayTotal" style="color:var(--white)">0</div>
+          <div class="stat-mini-label">Jumlah</div>
+        </div>
+      </div>
+
+      <!-- Recent Taps -->
+      <div class="recent-header">
+        <div class="section-title">Rekod Terkini</div>
+        <div class="section-title" id="recentDate" style="font-family: var(--mono); text-transform: none; letter-spacing: 0">—</div>
+      </div>
+      <div class="recent-list" id="recentList">
+        <div class="empty-state">
+          <div class="empty-icon">🎯</div>
+          <div class="empty-title">Belum ada rekod hari ini</div>
+          <div class="empty-desc">Minta pelajar tap kad NFC untuk mula merekod kehadiran</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PAGE 2: STATISTIK -->
+  <div class="page" id="page-stats">
+    <div class="page-content">
+
+      <div class="stats-header">
+        <div class="section-title" style="margin-bottom:12px">Pilih Perjumpaan</div>
+        <div class="stats-perj-selector" id="statsPerj">
+          <!-- chips generated by JS -->
+        </div>
+        <div class="section-title" style="margin-bottom:8px; margin-top:4px">Tarikh</div>
+        <input type="date" class="form-input" id="statsDate" style="font-family:var(--mono);font-size:13px">
+      </div>
+
+      <!-- Overview Cards -->
+      <div class="stats-overview">
+        <div class="stat-card">
+          <div class="stat-card-label">Hadir</div>
+          <div class="stat-card-num teal" id="statsHadir">0</div>
+          <div class="stat-card-sub">pelajar</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Tidak Hadir</div>
+          <div class="stat-card-num red" id="statsAbsent">0</div>
+          <div class="stat-card-sub">pelajar</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Peratus</div>
+          <div class="stat-card-num amber" id="statsPercent">0%</div>
+          <div class="stat-card-sub">kehadiran</div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-section">
+        <div class="progress-title">Kadar Kehadiran</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="statsProgress" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Filter -->
+      <div class="student-filter" style="margin-bottom:12px">
+        <button class="filter-chip active" onclick="filterStudents('all', this)">Semua</button>
+        <button class="filter-chip" onclick="filterStudents('hadir', this)">Hadir</button>
+        <button class="filter-chip" onclick="filterStudents('absent', this)">Tidak Hadir</button>
+      </div>
+
+      <!-- Student Table -->
+      <div class="student-table" id="studentTable">
+        <div class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div class="empty-title">Pilih perjumpaan untuk lihat statistik</div>
+          <div class="empty-desc">Data kehadiran akan dipaparkan di sini</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PAGE 3: TETAPAN -->
+  <div class="page" id="page-settings">
+    <div class="page-content">
+
+      <div class="settings-section">
+        <div class="settings-section-title">Google Sheets</div>
+        <div class="settings-card">
+          <div class="settings-row" style="cursor:default">
+            <div class="settings-icon teal">📊</div>
+            <div class="settings-text">
+              <div class="settings-label">Status Sambungan</div>
+              <div class="gsheet-status" id="gsheetStatus" style="margin-top:4px">
+                <div class="status-dot disconnected"></div>
+                <span style="color:var(--red-dim)">Tidak bersambung</span>
+              </div>
+            </div>
+          </div>
+          <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;cursor:default">
+            <div class="form-label" style="margin:0">URL Google Apps Script</div>
+            <div class="input-wrap" style="width:100%">
+              <input type="url" class="form-input" id="scriptUrl" placeholder="https://script.google.com/macros/s/..." style="font-size:12px">
+              <button class="input-action" onclick="saveScriptUrl()">💾</button>
+            </div>
+          </div>
+          <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;cursor:default">
+            <div class="form-label" style="margin:0">ID Google Spreadsheet</div>
+            <div class="input-wrap" style="width:100%">
+              <input type="text" class="form-input" id="sheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms" style="font-size:12px">
+              <button class="input-action" onclick="saveSheetId()">💾</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-icon teal">🔄</div>
+            <div class="settings-text">
+              <div class="settings-label">Auto Sync</div>
+              <div class="settings-desc">Sync automatik setiap rekod baru</div>
+            </div>
+            <div class="toggle-switch on" id="autoSyncToggle" onclick="toggleAutoSync(this)">
+              <div class="toggle-knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Data Pelajar</div>
+        <div class="settings-card">
+          <div class="settings-row" onclick="pullStudentsFromGSheet()">
+            <div class="settings-icon teal">☁️</div>
+            <div class="settings-text">
+              <div class="settings-label">Tarik Pelajar dari GSheet</div>
+              <div class="settings-desc">Kemaskini senarai pelajar terus dari tab Pelajar</div>
+            </div>
+            <div class="settings-arrow">›</div>
+          </div>
+          <div class="settings-row" id="queueRow" onclick="flushQueue()" style="display:none">
+            <div class="settings-icon amber">⏳</div>
+            <div class="settings-text">
+              <div class="settings-label">Pending Queue</div>
+              <div class="settings-desc" id="queueDesc">—</div>
+            </div>
+            <div style="padding:6px 12px;background:var(--amber-dim);border:1px solid var(--amber);border-radius:8px;color:var(--amber);font-size:11px;font-weight:700">Sync Sekarang</div>
+          </div>
+          <div class="settings-row" onclick="importStudents()">
+            <div class="settings-icon blue">📥</div>
+            <div class="settings-text">
+              <div class="settings-label">Import Senarai Pelajar (CSV)</div>
+              <div class="settings-desc">Upload fail CSV dari komputer</div>
+            </div>
+            <div class="settings-arrow">›</div>
+          </div>
+          <div class="settings-row" onclick="showAddStudentModal()">
+            <div class="settings-icon teal">➕</div>
+            <div class="settings-text">
+              <div class="settings-label">Tambah Pelajar Manual</div>
+              <div class="settings-desc">Daftar pelajar dan scan kad NFC mereka</div>
+            </div>
+            <div class="settings-arrow">›</div>
+          </div>
+          <div class="settings-row" style="cursor:default">
+            <div class="settings-icon amber">👥</div>
+            <div class="settings-text">
+              <div class="settings-label">Jumlah Pelajar Berdaftar</div>
+              <div class="settings-desc" id="totalStudentsLabel">0 pelajar dalam sistem</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Maklumat Kelab</div>
+        <div class="settings-card">
+          <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;cursor:default">
+            <div class="form-label" style="margin:0">Nama Kelab / Kokurikulum</div>
+            <input type="text" class="form-input" id="clubName" placeholder="contoh: Kelab Komputer" value="Kelab Kokurikulum">
+          </div>
+          <div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:8px;cursor:default">
+            <div class="form-label" style="margin:0">Nama Guru Penasihat</div>
+            <input type="text" class="form-input" id="teacherName" placeholder="contoh: Cikgu Ahmad">
+          </div>
+          <div class="settings-row">
+            <div class="settings-icon teal">💾</div>
+            <div class="settings-text">
+              <div class="settings-label">Simpan Maklumat</div>
+            </div>
+            <button onclick="saveClubInfo()" style="padding:8px 16px;background:var(--teal);border:none;border-radius:8px;color:var(--navy);font-weight:700;font-size:12px;cursor:pointer;font-family:var(--font)">Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Data</div>
+        <div class="settings-card">
+          <div class="settings-row" onclick="exportData()">
+            <div class="settings-icon blue">📤</div>
+            <div class="settings-text">
+              <div class="settings-label">Eksport Data CSV</div>
+              <div class="settings-desc">Muat turun semua rekod kehadiran</div>
+            </div>
+            <div class="settings-arrow">›</div>
+          </div>
+          <div class="settings-row" onclick="clearData()">
+            <div class="settings-icon red">🗑</div>
+            <div class="settings-text">
+              <div class="settings-label">Padam Semua Data</div>
+              <div class="settings-desc">Buang semua rekod kehadiran (tidak boleh undur)</div>
+            </div>
+            <div class="settings-arrow">›</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- SLIDING DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-header">
+    <div class="brand-icon">📡</div>
+    <div class="brand-name">Hadir<span>Kkq</span></div>
+    <button class="drawer-close" id="menuClose" aria-label="Tutup menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+  <nav class="drawer-nav">
+    <button class="drawer-item active" id="drawer-scan" onclick="switchPage('scan', this); closeDrawer()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+        <rect x="2" y="3" width="7" height="7" rx="1"/><rect x="15" y="3" width="7" height="7" rx="1"/>
+        <rect x="2" y="14" width="7" height="7" rx="1"/>
+        <path d="M15 14h.01M15 17h.01M18 14h.01M18 17h.01M21 14h.01M21 17h.01M21 20h.01M18 20h.01M15 20h.01"/>
+      </svg>
+      <span>Imbas NFC</span>
+    </button>
+    <button class="drawer-item" id="drawer-stats" onclick="switchPage('stats', this); closeDrawer()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+        <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+        <line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>
+      </svg>
+      <span>Statistik</span>
+    </button>
+    <button class="drawer-item" id="drawer-settings" onclick="switchPage('settings', this); closeDrawer()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+      <span>Tetapan</span>
+    </button>
+  </nav>
+  <div class="drawer-footer">
+    <div class="drawer-version">HadirKkq v1.0</div>
+  </div>
+</aside>
+
+<!-- NOTIFICATION -->
+<div class="modal-overlay" id="sessionModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚙️ Tetapan Sesi</div>
+
+    <div class="form-group">
+      <label class="form-label">Perjumpaan Ke-</label>
+      <div class="perjumpaan-grid" id="perjGrid">
+        <!-- Generated by JS -->
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Tarikh Perjumpaan</label>
+      <input type="date" class="form-input" id="meetingDate" style="font-family:var(--mono)">
+    </div>
+
+    <button class="btn-primary" onclick="saveSession()">✅ Simpan Sesi</button>
+    <button style="width:100%;padding:12px;background:none;border:none;color:var(--white-dim);font-size:14px;cursor:pointer;margin-top:8px;font-family:var(--font)" onclick="closeModal('sessionModal')">Batal</button>
+  </div>
+</div>
+
+<!-- ADD STUDENT MODAL -->
+<div class="modal-overlay" id="addStudentModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">➕ Daftar Pelajar Baru</div>
+
+    <div class="form-group">
+      <label class="form-label">Nama Pelajar</label>
+      <input type="text" class="form-input" id="newStudentName" placeholder="Nama penuh pelajar">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">ID / Nombor Pelajar</label>
+      <input type="text" class="form-input" id="newStudentId" placeholder="contoh: 2024001" style="font-family:var(--mono)">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Kelas / Tingkatan</label>
+      <input type="text" class="form-input" id="newStudentClass" placeholder="contoh: 4 Sains 2">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">ID Kad NFC (Q-Tracker)</label>
+      <div class="input-wrap">
+        <input type="text" class="form-input" id="newStudentNfc" placeholder="Tap kad atau masukkan manual" style="font-family:var(--mono)">
+        <button class="input-action" onclick="scanForNewStudent()">📡</button>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="addStudent()">✅ Daftar Pelajar</button>
+    <button style="width:100%;padding:12px;background:none;border:none;color:var(--white-dim);font-size:14px;cursor:pointer;margin-top:8px;font-family:var(--font)" onclick="closeModal('addStudentModal')">Batal</button>
+  </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notification" id="notification"></div>
+
+<!-- SERVICE WORKER & APP LOGIC -->
+<script>
+// ─────────────────────────────────────────────
+// SAMPLE STUDENT DATA (sebenar: load dari GSheet)
+// ─────────────────────────────────────────────
+let students = JSON.parse(localStorage.getItem('kkq_students') || 'null') || [
+  {
+    "id": "0a43b774-d6d0-4276-9c80-c0051a49c0c7",
+    "name": "Annur Arissa Binti Syahrul Rezuan",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:44:26:fd:9f:61:80"
+  },
+  {
+    "id": "10548f90-f682-4b18-bbaa-57ed2590913f",
+    "name": "Muhammad Adam Irsyad Bin Hafiz",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:f6:6e:fc:9f:61:80"
+  },
+  {
+    "id": "16fe1e5e-7df8-49a2-8e85-f6c5770309b0",
+    "name": "Daim Elfaaruq Bin Dzul Hanif",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:1c:31:22:c2:2a:81"
+  },
+  {
+    "id": "24b382c3-0b30-4c95-95e0-57f7d0c5d910",
+    "name": "Muhammad Amsyar Arif Bin Badri Shah",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:16:f2:01:a0:61:80"
+  },
+  {
+    "id": "28f8cfc9-ca9c-45ca-b655-a89072505bef",
+    "name": "Ainanur Najihah Binti Abu Bakar",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:67:d7:fc:9f:61:80"
+  },
+  {
+    "id": "2ada3ee8-d73b-4593-a68e-635217f39343",
+    "name": "Nur Qaseh Sofea Binti Mohammad Nazri",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:93:e3:ff:9f:61:81"
+  },
+  {
+    "id": "36ed2681-2d0b-408b-b2aa-d704a06d1eda",
+    "name": "Qhaireen Hana Binti Abdul Qayyum",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:4e:f2:fb:9f:61:80"
+  },
+  {
+    "id": "3d198e03-7767-4ccc-bfda-a937cdc7d564",
+    "name": "Nur Alya Farhana Binti Mohd Zani",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:45:ab:fc:9f:61:80"
+  },
+  {
+    "id": "3f92ce82-366b-44f2-927d-cea1851a818c",
+    "name": "Nur Qalesya Zinnirah Binti Mohd Lamhat",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:6b:8a:fc:9f:61:80"
+  },
+  {
+    "id": "4dba978f-0ec8-4cc2-9c96-2aca04c5b005",
+    "name": "Nur Insyirah Amani Binti Roszaidi",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:c5:1d:fd:9f:61:80"
+  },
+  {
+    "id": "58cbdee7-5c04-4ff4-a0aa-dd75929de73e",
+    "name": "Nur Fatimah Binti Asoor",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:16:fb:00:a0:61:80"
+  },
+  {
+    "id": "5f1e474d-50d1-48b7-b44d-d1acf2b3c6be",
+    "name": "Muhammad Adam Darwish Bin Mohd Syukri",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:fa:8d:2e:5f:61:80"
+  },
+  {
+    "id": "71a224b2-5e2e-4651-b796-216814488bb3",
+    "name": "Nurul Ain Binti Sulaiman",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:12:73:fd:9f:61:80"
+  },
+  {
+    "id": "82361556-f57f-416b-ab35-4766793dd10e",
+    "name": "Izzul Iman Bin Izzuddin",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:8a:98:fc:9f:61:81"
+  },
+  {
+    "id": "8d81ec54-6170-42d2-a3dc-e76c85ad6e92",
+    "name": "Nur Ameena Iman Binti Chairil Anwar",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:f0:aa:fc:9f:61:80"
+  },
+  {
+    "id": "98c0c689-2976-433e-83b1-147522433d36",
+    "name": "Muhammad Annas Naqiem Bin Daeri",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:b4:4a:fc:9f:61:80"
+  },
+  {
+    "id": "b10e2ab5-201d-4041-b6d7-06077c624f52",
+    "name": "Muhammad Amsyar Haziq Bin Mohammad Hafiz",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:c9:03:02:a0:61:80"
+  },
+  {
+    "id": "beb2d132-26df-4799-aacd-ca357ad19076",
+    "name": "Aqlan Hadif Bin Ahmad Yazid",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:b6:ef:fc:9f:61:80"
+  },
+  {
+    "id": "bfb5be43-db0f-43b0-8490-468c2841c701",
+    "name": "Muhammad Azrif Bin Latif",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:2e:c8:21:c2:2a:81"
+  },
+  {
+    "id": "c1deea5b-45f4-446c-930a-6f05d82ba067",
+    "name": "Ahmad Danial Asyraf Bin Rahmat",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:cb:d6:fb:9f:61:80"
+  },
+  {
+    "id": "c9d870ce-4d7e-42a4-895b-8cf11df1a911",
+    "name": "Nur Adriana Binti Sastravijaya",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:63:00:fe:9f:61:80"
+  },
+  {
+    "id": "ccddeffe-6e91-494e-95fb-3e800b346d21",
+    "name": "Muhammad Aizat Mirza Bin Suhaimi",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:ec:a5:fa:9f:61:80"
+  },
+  {
+    "id": "d1221754-a5a1-4f2f-8327-5e7b1cd4de45",
+    "name": "Noor Zaefryl Afzan Bin Noor Zariman",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:8d:0b:fc:9f:61:80"
+  },
+  {
+    "id": "d726d97c-8f2d-4c9a-a7dc-47be158b6f47",
+    "name": "Zahirah Dayana Binti Kamal Fikri",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:3b:e0:01:a0:61:80"
+  },
+  {
+    "id": "efda6fbf-c1ba-4791-a4ae-3e4ff3d97551",
+    "name": "Muhammad Faiq Zikry Bin Mohammad Firdaus",
+    "kelas": "1 al-Farabi",
+    "nfcId": "04:7d:de:fe:9f:61:80"
+  }
+];
+
+let attendance = JSON.parse(localStorage.getItem('kkq_attendance') || '{}');
+// attendance = { "1_2025-07-24": { "2024001": { time: "09:15", name: "Ahmad..." }, ... }, ... }
+
+let currentSession = JSON.parse(localStorage.getItem('kkq_session') || '{}') || { perjumpaan: 1, tarikh: '' };
+let autoSync = localStorage.getItem('kkq_autoSync') !== 'false';
+let scriptUrl = localStorage.getItem('kkq_scriptUrl') || '';
+let sheetId = localStorage.getItem('kkq_sheetId') || '';
+
+let studentFilterMode = 'all';
+let selectedStatPerj = currentSession.perjumpaan || 1;
+let nfcEnrolMode = false;
+
+// ─────────────────────────────────────────────
+// CLOCK
+// ─────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('liveClock').textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─────────────────────────────────────────────
+// PAGE SWITCHING
+// ─────────────────────────────────────────────
+function switchPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.drawer-item').forEach(t => t.classList.remove('active'));
+  const drawerBtn = document.getElementById('drawer-' + name);
+  if (drawerBtn) drawerBtn.classList.add('active');
+  if (name === 'stats') renderStats();
+  if (name === 'settings') renderSettings();
+}
+
+function openDrawer() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('show');
+  document.body.classList.add('drawer-open');
+}
+
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('show');
+  document.body.classList.remove('drawer-open');
+}
+
+document.getElementById('menuToggle').addEventListener('click', openDrawer);
+document.getElementById('menuClose').addEventListener('click', closeDrawer);
+document.getElementById('drawerOverlay').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDrawer();
+});
+
+// ─────────────────────────────────────────────
+// SESSION MODAL
+// ─────────────────────────────────────────────
+function openSessionModal() {
+  // Build grid
+  const grid = document.getElementById('perjGrid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 12; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'perj-btn' + (i === currentSession.perjumpaan ? ' active' : '');
+    btn.textContent = i;
+    btn.onclick = () => {
+      document.querySelectorAll('.perj-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    };
+    grid.appendChild(btn);
+  }
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('meetingDate').value = currentSession.tarikh || today;
+  document.getElementById('sessionModal').classList.add('show');
+}
+
+function saveSession() {
+  const activeBtn = document.querySelector('.perj-btn.active');
+  const perj = activeBtn ? parseInt(activeBtn.textContent) : 1;
+  const tarikh = document.getElementById('meetingDate').value;
+  currentSession = { perjumpaan: perj, tarikh };
+  localStorage.setItem('kkq_session', JSON.stringify(currentSession));
+  updateSessionBar();
+  closeModal('sessionModal');
+  showNotification('✅ Sesi ditetapkan: Perjumpaan ' + perj, 'success');
+  updateTodayStats();
+}
+
+function updateSessionBar() {
+  const d = currentSession.tarikh ? new Date(currentSession.tarikh).toLocaleDateString('ms-MY', { day:'numeric', month:'long', year:'numeric' }) : 'Tiada tarikh';
+  document.getElementById('sessionDetail').textContent = `Perjumpaan ${currentSession.perjumpaan} — ${d}`;
+}
+updateSessionBar();
+
+// ─────────────────────────────────────────────
+// NFC READING
+// ─────────────────────────────────────────────
+let nfcReader = null;
+let nfcActive = false;
+
+async function startNFC() {
+  if (!('NDEFReader' in window)) {
+    // Simulate mode for demo
+    console.log('NFC API tidak tersedia — mod simulasi aktif');
+    return;
+  }
+  try {
+    nfcReader = new NDEFReader();
+    await nfcReader.scan();
+    nfcActive = true;
+    nfcReader.addEventListener('reading', ({ serialNumber, message }) => {
+      const nfcId = serialNumber || extractNfcText(message);
+      processNfcTap(nfcId);
+    });
+    nfcReader.addEventListener('readingerror', () => {
+      showNotification('❌ Gagal baca kad NFC', 'error');
+    });
+  } catch(err) {
+    console.warn('NFC error:', err);
+  }
+}
+
+function extractNfcText(message) {
+  for (const rec of message.records) {
+    if (rec.recordType === 'text') {
+      const d = new TextDecoder();
+      return d.decode(rec.data);
+    }
+  }
+  return 'UNKNOWN';
+}
+
+function processNfcTap(nfcId) {
+  if (nfcEnrolMode) {
+    document.getElementById('newStudentNfc').value = nfcId;
+    nfcEnrolMode = false;
+    showNotification('📡 NFC ID diimbas: ' + nfcId, 'info');
+    return;
+  }
+
+  const student = students.find(s => s.nfcId === nfcId);
+  const sessionKey = `${currentSession.perjumpaan}_${currentSession.tarikh}`;
+
+  if (!student) {
+    showTapResult('fail', '❌', 'Kad tidak dikenali', nfcId, 'Pelajar tidak berdaftar dalam sistem');
+    animateNfcCore('tap-fail');
+    return;
+  }
+
+  if (!attendance[sessionKey]) attendance[sessionKey] = {};
+
+  if (attendance[sessionKey][student.id]) {
+    const time = attendance[sessionKey][student.id].time;
+    showTapResult('duplicate', '⚠️', student.name, student.kelas, `Sudah daftar pada pukul ${time}`);
+    animateNfcCore('tap-fail');
+    return;
+  }
+
+  const now = new Date();
+  const time = now.toTimeString().slice(0,5);
+  attendance[sessionKey][student.id] = { time, name: student.name, kelas: student.kelas };
+  localStorage.setItem('kkq_attendance', JSON.stringify(attendance));
+
+  showTapResult('success', '✅', student.name, student.kelas, `Berjaya daftar — ${time}`);
+  animateNfcCore('tap-success');
+  addToRecentList(student, time);
+  updateTodayStats();
+
+  if (autoSync && scriptUrl) syncToGSheet();
+}
+
+function animateNfcCore(cls) {
+  const core = document.getElementById('nfcCore');
+  core.classList.remove('tap-success', 'tap-fail');
+  void core.offsetWidth; // reflow
+  core.classList.add(cls);
+  setTimeout(() => core.classList.remove(cls), 1500);
+}
+
+function showTapResult(type, icon, name, detail, extra) {
+  const el = document.getElementById('tapResult');
+  el.className = 'tap-result show ' + type;
+  document.getElementById('tapIcon').textContent = icon;
+  document.getElementById('tapName').textContent = name;
+  document.getElementById('tapDetail').textContent = extra;
+  document.getElementById('tapClass').textContent = detail;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// ─────────────────────────────────────────────
+// DEMO SIMULATION (tap button on screen)
+// ─────────────────────────────────────────────
+let demoIdx = 0;
+document.addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') simulateTap();
+});
+
+// Touch anywhere on NFC core to demo
+document.getElementById('nfcCore').addEventListener('click', simulateTap);
+
+function simulateTap() {
+  if (students.length === 0) return;
+  const student = students[demoIdx % students.length];
+  demoIdx++;
+  processNfcTap(student.nfcId);
+}
+
+// ─────────────────────────────────────────────
+// RECENT LIST
+// ─────────────────────────────────────────────
+function addToRecentList(student, time) {
+  const list = document.getElementById('recentList');
+
+  // Remove empty state
+  const empty = list.querySelector('.empty-state');
+  if (empty) list.innerHTML = '';
+
+  const initials = student.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const colors = ['#00D4AA','#3B82F6','#F59E0B','#8B5CF6','#EC4899'];
+  const color = colors[students.indexOf(student) % colors.length];
+
+  const item = document.createElement('div');
+  item.className = 'recent-item';
+  item.innerHTML = `
+    <div class="recent-avatar" style="background:${color}">${initials}</div>
+    <div class="recent-info">
+      <div class="recent-name">${student.name}</div>
+      <div class="recent-class">${student.kelas}</div>
+    </div>
+    <div class="recent-time">${time}</div>
+  `;
+  list.insertBefore(item, list.firstChild);
+
+  // Keep max 10
+  while (list.children.length > 10) list.removeChild(list.lastChild);
+
+  // Update date
+  const today = new Date().toLocaleDateString('ms-MY', { weekday:'short', day:'numeric', month:'short' });
+  document.getElementById('recentDate').textContent = today;
+}
+
+function updateTodayStats() {
+  const sessionKey = `${currentSession.perjumpaan}_${currentSession.tarikh}`;
+  const recs = attendance[sessionKey] || {};
+  const hadirCount = Object.keys(recs).length;
+  const total = students.length;
+  const absent = total - hadirCount;
+
+  document.getElementById('todayHadir').textContent = hadirCount;
+  document.getElementById('todayAbsent').textContent = absent < 0 ? 0 : absent;
+  document.getElementById('todayTotal').textContent = total;
+}
+updateTodayStats();
+
+// ─────────────────────────────────────────────
+// STATS PAGE
+// ─────────────────────────────────────────────
+function initStatsPage() {
+  // Build perjumpaan chips
+  const container = document.getElementById('statsPerj');
+  container.innerHTML = '';
+  for (let i = 1; i <= 12; i++) {
+    const chip = document.createElement('button');
+    chip.className = 'perj-chip' + (i === selectedStatPerj ? ' active' : '');
+    chip.textContent = `P${i}`;
+    chip.onclick = () => {
+      document.querySelectorAll('.perj-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedStatPerj = i;
+      renderStats();
+    };
+    container.appendChild(chip);
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('statsDate').value = currentSession.tarikh || today;
+  document.getElementById('statsDate').addEventListener('change', renderStats);
+}
+
+function renderStats() {
+  const tarikh = document.getElementById('statsDate').value;
+  const sessionKey = `${selectedStatPerj}_${tarikh}`;
+  const recs = attendance[sessionKey] || {};
+  const total = students.length;
+  const hadirCount = Object.keys(recs).length;
+  const absentCount = total - hadirCount;
+  const percent = total > 0 ? Math.round((hadirCount / total) * 100) : 0;
+
+  document.getElementById('statsHadir').textContent = hadirCount;
+  document.getElementById('statsAbsent').textContent = absentCount < 0 ? 0 : absentCount;
+  document.getElementById('statsPercent').textContent = percent + '%';
+  document.getElementById('statsProgress').style.width = percent + '%';
+
+  renderStudentTable(recs, tarikh);
+}
+
+function renderStudentTable(recs, tarikh) {
+  const table = document.getElementById('studentTable');
+  let filteredStudents = students;
+  if (studentFilterMode === 'hadir') filteredStudents = students.filter(s => recs[s.id]);
+  if (studentFilterMode === 'absent') filteredStudents = students.filter(s => !recs[s.id]);
+
+  if (filteredStudents.length === 0) {
+    table.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Tiada data</div><div class="empty-desc">Tiada pelajar dalam kategori ini</div></div>`;
+    return;
+  }
+
+  // Calculate all perjumpaan attendance dots
+  const colors = ['#00D4AA','#3B82F6','#F59E0B','#8B5CF6','#EC4899','#EF4444'];
+
+  table.innerHTML = filteredStudents.map((s, idx) => {
+    const initials = s.name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+    const color = colors[idx % colors.length];
+
+    // Count overall attendance
+    let totalHadir = 0;
+    for (let p = 1; p <= 12; p++) {
+      const key = `${p}_${tarikh}`;
+      if (attendance[key] && attendance[key][s.id]) totalHadir++;
+    }
+
+    // dots for current session check
+    const isHadir = recs[s.id];
+    const time = isHadir ? recs[s.id].time : null;
+
+    // Overall percent
+    const hadirPct = Math.round((totalHadir / 12) * 100);
+    const badgeClass = hadirPct >= 70 ? 'high' : hadirPct >= 50 ? 'mid' : 'low';
+
+    // mini attendance history for all 12 perjumpaan (using tarikh from filter)
+    let dots = '';
+    for (let p = 1; p <= 12; p++) {
+      const k = `${p}_${tarikh}`;
+      const hasRecord = attendance[k] && attendance[k][s.id];
+      const isFuture = p > selectedStatPerj;
+      const dotClass = isFuture ? 'future' : hasRecord ? 'hadir' : 'absent';
+      dots += `<div class="dot ${dotClass}" title="P${p}"></div>`;
+    }
+
+    return `
+    <div class="student-row">
+      <div class="student-num">${idx+1}</div>
+      <div class="student-avatar-sm" style="background:${color}">${initials}</div>
+      <div class="student-name-wrap">
+        <div class="student-name">${s.name}</div>
+        <div class="student-id">${s.id} · ${s.kelas}${time ? ` · ${time}` : ''}</div>
+        <div class="attendance-dots" style="margin-top:5px">${dots}</div>
+      </div>
+      <div class="hadir-badge ${badgeClass}">${totalHadir}/12</div>
+    </div>`;
+  }).join('');
+}
+
+function filterStudents(mode, btn) {
+  studentFilterMode = mode;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderStats();
+}
+
+// ─────────────────────────────────────────────
+// SETTINGS
+// ─────────────────────────────────────────────
+function renderSettings() {
+  document.getElementById('scriptUrl').value = scriptUrl;
+  document.getElementById('sheetId').value = sheetId;
+  document.getElementById('totalStudentsLabel').textContent = students.length + ' pelajar dalam sistem';
+  const autoToggle = document.getElementById('autoSyncToggle');
+  autoToggle.className = 'toggle-switch' + (autoSync ? ' on' : '');
+  updateGSheetStatus();
+  updateQueueBadge();
+
+  // Show queue row if there are pending items
+  const queueRow = document.getElementById('queueRow');
+  const queueDesc = document.getElementById('queueDesc');
+  if (syncQueue.length > 0) {
+    queueRow.style.display = 'flex';
+    const newStudents = syncQueue.filter(q => q.type === 'newStudent').length;
+    queueDesc.textContent = `${newStudents} pelajar baru belum dihantar ke GSheet`;
+  } else {
+    queueRow.style.display = 'none';
+  }
+}
+
+function updateGSheetStatus() {
+  const el = document.getElementById('gsheetStatus');
+  if (scriptUrl) {
+    el.innerHTML = `<div class="status-dot connected"></div><span style="color:var(--teal)">Bersambung</span>`;
+  } else {
+    el.innerHTML = `<div class="status-dot disconnected"></div><span style="color:var(--red-dim)">Tidak bersambung — Masukkan URL skrip</span>`;
+  }
+}
+
+function saveScriptUrl() {
+  scriptUrl = document.getElementById('scriptUrl').value.trim();
+  localStorage.setItem('kkq_scriptUrl', scriptUrl);
+  updateGSheetStatus();
+  showNotification('💾 URL skrip disimpan', 'success');
+}
+
+function saveSheetId() {
+  sheetId = document.getElementById('sheetId').value.trim();
+  localStorage.setItem('kkq_sheetId', sheetId);
+  showNotification('💾 ID spreadsheet disimpan', 'success');
+}
+
+function toggleAutoSync(el) {
+  autoSync = !autoSync;
+  el.className = 'toggle-switch' + (autoSync ? ' on' : '');
+  localStorage.setItem('kkq_autoSync', autoSync);
+}
+
+function saveClubInfo() {
+  const name = document.getElementById('clubName').value;
+  const teacher = document.getElementById('teacherName').value;
+  localStorage.setItem('kkq_clubName', name);
+  localStorage.setItem('kkq_teacherName', teacher);
+  showNotification('✅ Maklumat kelab disimpan', 'success');
+}
+
+// ─────────────────────────────────────────────
+// GOOGLE SHEETS SYNC
+// ─────────────────────────────────────────────
+async function syncToGSheet() {
+  if (!scriptUrl) {
+    showNotification('⚠️ URL Google Apps Script belum ditetapkan', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('syncBtn');
+  btn.classList.add('syncing');
+
+  // ── STEP 1: Push kehadiran semasa ke GSheet ──
+  const sessionKey = `${currentSession.perjumpaan}_${currentSession.tarikh}`;
+  const recs = attendance[sessionKey] || {};
+
+  const payload = {
+    action: 'recordAttendance',
+    perjumpaan: currentSession.perjumpaan,
+    tarikh: currentSession.tarikh,
+    kelab: localStorage.getItem('kkq_clubName') || 'Kelab',
+    records: Object.entries(recs).map(([id, data]) => ({
+      studentId: id,
+      nama: data.name,
+      kelas: data.kelas,
+      masa: data.time
+    }))
+  };
+
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      mode: 'no-cors'
+    });
+  } catch(err) {
+    showNotification('❌ Gagal hantar kehadiran: ' + err.message, 'error');
+    btn.classList.remove('syncing');
+    return;
+  }
+
+  // ── STEP 2: Pull senarai pelajar terkini dari GSheet ──
+  try {
+    const pullUrl = scriptUrl + '?action=getStudents';
+    const res = await fetch(pullUrl);
+
+    if (res.ok) {
+      const data = await res.json();
+
+      if (data.success && Array.isArray(data.students) && data.students.length > 0) {
+        // Gabungkan: kekalkan pelajar lama yang tiada dalam GSheet (offline-added),
+        // tapi utamakan data dari GSheet untuk yang sama ID
+        const gsheetIds = new Set(data.students.map(s => s.id));
+        const localOnly = students.filter(s => !gsheetIds.has(s.id));
+        students = [...data.students, ...localOnly];
+        localStorage.setItem('kkq_students', JSON.stringify(students));
+
+        updateTodayStats();
+        renderSettings();
+
+        const newCount = data.students.length;
+        showNotification(`✅ Sync berjaya — ${newCount} pelajar dikemaskini`, 'success');
+      } else {
+        // GSheet kosong atau tiada sheet Pelajar — hantar senarai semasa ke GSheet
+        await pushStudentsToGSheet();
+        showNotification('✅ Kehadiran dihantar & senarai pelajar diupload', 'success');
+      }
+    } else {
+      // Fallback: no-cors mode (can't read response body)
+      showNotification('✅ Kehadiran dihantar ke Google Sheets', 'success');
+    }
+  } catch(err) {
+    // no-cors environment — push attendance worked, pull not possible
+    showNotification('✅ Kehadiran dihantar (pull pelajar tidak tersedia dalam mod ini)', 'success');
+  }
+
+  // ── STEP 3: Flush queue pelajar yang belum sync ──
+  if (syncQueue.length > 0) {
+    await flushQueue();
+  }
+
+  btn.classList.remove('syncing');
+  updateQueueBadge();
+  updateGSheetStatus();
+}
+
+// Hantar senarai pelajar tempatan ke GSheet (bila GSheet kosong)
+async function pushStudentsToGSheet() {
+  if (!scriptUrl || students.length === 0) return;
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'syncStudents', students }),
+      mode: 'no-cors'
+    });
+  } catch(e) { /* silent */ }
+}
+
+// Pull sahaja tanpa push (manual refresh senarai pelajar)
+async function pullStudentsFromGSheet() {
+  if (!scriptUrl) {
+    showNotification('⚠️ URL skrip belum ditetapkan', 'error');
+    return;
+  }
+  showNotification('🔄 Sedang tarik senarai pelajar...', 'info');
+  try {
+    const res = await fetch(scriptUrl + '?action=getStudents');
+    if (!res.ok) throw new Error('Respons tidak OK');
+    const data = await res.json();
+
+    if (data.success && data.students.length > 0) {
+      // Kekalkan pelajar tambahan yang hanya ada secara lokal
+      const gsheetIds = new Set(data.students.map(s => s.id));
+      const localOnly = students.filter(s => !gsheetIds.has(s.id));
+      students = [...data.students, ...localOnly];
+      localStorage.setItem('kkq_students', JSON.stringify(students));
+      updateTodayStats();
+      renderSettings();
+      showNotification(`✅ ${data.students.length} pelajar diambil dari GSheet`, 'success');
+    } else {
+      showNotification('⚠️ Tiada data pelajar dalam GSheet', 'error');
+    }
+  } catch(err) {
+    showNotification('❌ Gagal tarik dari GSheet: ' + err.message, 'error');
+  }
+}
+
+// ─────────────────────────────────────────────
+// STUDENT MANAGEMENT
+// ─────────────────────────────────────────────
+function showAddStudentModal() {
+  document.getElementById('newStudentName').value = '';
+  document.getElementById('newStudentId').value = '';
+  document.getElementById('newStudentClass').value = '';
+  document.getElementById('newStudentNfc').value = '';
+  closeModal('sessionModal');
+  document.getElementById('addStudentModal').classList.add('show');
+}
+
+function scanForNewStudent() {
+  nfcEnrolMode = true;
+  showNotification('📡 Dekatkan kad NFC pelajar...', 'info');
+}
+
+// ─────────────────────────────────────────────
+// QUEUE SYSTEM — pelajar baru tunggu sync
+// ─────────────────────────────────────────────
+let syncQueue = JSON.parse(localStorage.getItem('kkq_syncQueue') || '[]');
+// queue item: { type: 'newStudent', data: {...}, queuedAt: timestamp }
+
+function saveQueue() {
+  localStorage.setItem('kkq_syncQueue', JSON.stringify(syncQueue));
+}
+
+function queueLength() { return syncQueue.length; }
+
+// Auto-flush queue bila ada internet
+window.addEventListener('online', () => {
+  if (syncQueue.length > 0 && scriptUrl) {
+    showNotification(`📶 Internet disambung — sync ${syncQueue.length} item dalam queue...`, 'info');
+    setTimeout(flushQueue, 1500);
+  }
+});
+
+async function flushQueue() {
+  if (!scriptUrl || syncQueue.length === 0) return;
+
+  const failed = [];
+  let successCount = 0;
+
+  for (const item of syncQueue) {
+    try {
+      if (item.type === 'newStudent') {
+        // Hantar pelajar baru ke GSheet
+        const allStudents = students; // GSheet akan merge
+        await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'syncStudents', students: allStudents }),
+          mode: 'no-cors'
+        });
+        successCount++;
+      }
+    } catch(e) {
+      failed.push(item);
+    }
+  }
+
+  syncQueue = failed;
+  saveQueue();
+  updateQueueBadge();
+
+  if (successCount > 0) {
+    showNotification(`✅ ${successCount} pelajar baru berjaya dihantar ke GSheet`, 'success');
+  }
+  if (failed.length > 0) {
+    showNotification(`⚠️ ${failed.length} item gagal — akan cuba semula kemudian`, 'error');
+  }
+}
+
+function updateQueueBadge() {
+  const badge = document.getElementById('queueBadge');
+  if (!badge) return;
+  const n = syncQueue.length;
+  badge.textContent = n > 0 ? n : '';
+  badge.style.display = n > 0 ? 'flex' : 'none';
+}
+
+// ─────────────────────────────────────────────
+// DAFTAR PELAJAR BARU
+// ─────────────────────────────────────────────
+async function addStudent() {
+  const name = document.getElementById('newStudentName').value.trim();
+  const id = document.getElementById('newStudentId').value.trim();
+  const kelas = document.getElementById('newStudentClass').value.trim();
+  const nfcId = document.getElementById('newStudentNfc').value.trim();
+
+  if (!name || !id || !nfcId) {
+    showNotification('⚠️ Nama, ID, dan NFC ID wajib diisi', 'error');
+    return;
+  }
+
+  if (students.find(s => s.nfcId === nfcId)) {
+    showNotification('⚠️ NFC ID ini sudah wujud', 'error');
+    return;
+  }
+
+  const newStudent = { id, name, kelas, nfcId };
+  students.push(newStudent);
+  localStorage.setItem('kkq_students', JSON.stringify(students));
+  closeModal('addStudentModal');
+  updateTodayStats();
+  renderSettings();
+
+  // Cuba sync terus ke GSheet
+  if (scriptUrl && navigator.onLine) {
+    try {
+      await fetch(scriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'syncStudents', students }),
+        mode: 'no-cors'
+      });
+      showNotification(`✅ ${name} didaftarkan & dihantar ke GSheet`, 'success');
+    } catch(e) {
+      // Gagal — masuk queue
+      syncQueue.push({ type: 'newStudent', data: newStudent, queuedAt: Date.now() });
+      saveQueue();
+      updateQueueBadge();
+      showNotification(`📋 ${name} disimpan — akan sync ke GSheet bila ada internet`, 'info');
+    }
+  } else {
+    // Tiada internet — masuk queue
+    syncQueue.push({ type: 'newStudent', data: newStudent, queuedAt: Date.now() });
+    saveQueue();
+    updateQueueBadge();
+    showNotification(`📋 ${name} disimpan — akan sync ke GSheet bila ada internet`, 'info');
+  }
+}
+
+function importStudents() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.csv,.txt';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const lines = ev.target.result.split('\n').filter(l => l.trim());
+      let count = 0;
+      lines.forEach((line, i) => {
+        if (i === 0 && line.toLowerCase().includes('id')) return; // skip header
+        const parts = line.split(',').map(p => p.trim().replace(/"/g,''));
+        if (parts.length >= 3) {
+          const [id, name, kelas, nfcId] = parts;
+          if (!students.find(s => s.id === id)) {
+            students.push({ id, name, kelas: kelas || '', nfcId: nfcId || 'NFC-' + id });
+            count++;
+          }
+        }
+      });
+      localStorage.setItem('kkq_students', JSON.stringify(students));
+      showNotification(`✅ ${count} pelajar diimport`, 'success');
+      updateTodayStats();
+      renderSettings();
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+// ─────────────────────────────────────────────
+// EXPORT DATA
+// ─────────────────────────────────────────────
+function exportData() {
+  let csv = 'Perjumpaan,Tarikh,ID Pelajar,Nama,Kelas,Masa Tap\n';
+  Object.entries(attendance).forEach(([key, recs]) => {
+    const [perj, tarikh] = key.split('_');
+    Object.entries(recs).forEach(([id, data]) => {
+      csv += `${perj},${tarikh},${id},"${data.name}","${data.kelas}",${data.time}\n`;
+    });
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'HadirKkq_' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotification('📥 Data dieksport', 'success');
+}
+
+function clearData() {
+  if (!confirm('⚠️ Buang SEMUA rekod kehadiran? Tindakan ini tidak boleh diundur.')) return;
+  attendance = {};
+  localStorage.removeItem('kkq_attendance');
+  updateTodayStats();
+  document.getElementById('recentList').innerHTML = `<div class="empty-state"><div class="empty-icon">🎯</div><div class="empty-title">Belum ada rekod hari ini</div><div class="empty-desc">Minta pelajar tap kad NFC untuk mula merekod kehadiran</div></div>`;
+  showNotification('🗑 Semua data dipadam', 'error');
+}
+
+// ─────────────────────────────────────────────
+// MODAL HELPERS
+// ─────────────────────────────────────────────
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('show');
+  });
+});
+
+// ─────────────────────────────────────────────
+// NOTIFICATION
+// ─────────────────────────────────────────────
+let notifTimer;
+function showNotification(msg, type = 'info') {
+  const el = document.getElementById('notification');
+  el.textContent = msg;
+  el.className = 'notification show ' + type;
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+initStatsPage();
+startNFC();
+updateQueueBadge();
+
+// Cuba flush queue bila app mula (kalau ada internet)
+if (navigator.onLine && syncQueue.length > 0 && scriptUrl) {
+  setTimeout(flushQueue, 3000);
+}
+
+// Load saved club info
+const savedClub = localStorage.getItem('kkq_clubName');
+const savedTeacher = localStorage.getItem('kkq_teacherName');
+if (savedClub) document.getElementById('clubName').value = savedClub;
+if (savedTeacher) document.getElementById('teacherName').value = savedTeacher;
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
