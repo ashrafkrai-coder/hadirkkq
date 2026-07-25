@@ -1014,6 +1014,391 @@ html, body {
 body.drawer-open {
   overflow: hidden;
 }
+
+/* ─── RESPONSIVE BREAKPOINTS ─── */
+
+/* Small mobile phones (320px - 480px) */
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 12px;
+    height: 56px;
+  }
+
+  .topbar-left {
+    gap: 8px;
+  }
+
+  .hamburger {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .brand-name {
+    font-size: 15px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .sync-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .sync-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .time-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .page {
+    padding-top: 68px;
+    padding-bottom: 20px;
+  }
+
+  .page-content {
+    padding: 16px;
+  }
+
+  .session-bar {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .session-detail {
+    font-size: 13px;
+  }
+
+  .session-config-btn {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+
+  .nfc-zone {
+    padding: 30px 16px;
+  }
+
+  .nfc-ring-outer {
+    width: 180px;
+    height: 180px;
+  }
+
+  .nfc-core {
+    width: 100px;
+    height: 100px;
+  }
+
+  .nfc-icon {
+    font-size: 26px;
+  }
+
+  .nfc-label {
+    font-size: 8px;
+  }
+
+  .nfc-instruction-title {
+    font-size: 16px;
+  }
+
+  .nfc-instruction-sub {
+    font-size: 12px;
+  }
+
+  .today-stats {
+    gap: 8px;
+  }
+
+  .stat-mini {
+    padding: 12px 8px;
+  }
+
+  .stat-mini-num {
+    font-size: 24px;
+  }
+
+  .stat-mini-label {
+    font-size: 9px;
+  }
+
+  .recent-item {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .recent-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+
+  .recent-name {
+    font-size: 13px;
+  }
+
+  .recent-time {
+    font-size: 10px;
+  }
+
+  .stats-header {
+    padding: 16px;
+  }
+
+  .stats-overview {
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 12px 8px;
+  }
+
+  .stat-card-num {
+    font-size: 26px;
+  }
+
+  .stat-card-label {
+    font-size: 9px;
+  }
+
+  .stat-card-sub {
+    font-size: 10px;
+  }
+
+  .student-row {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .student-num {
+    font-size: 11px;
+    width: 20px;
+  }
+
+  .student-avatar-sm {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .student-name {
+    font-size: 12px;
+  }
+
+  .student-id {
+    font-size: 10px;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .hadir-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+
+  .settings-row {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .settings-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  .settings-label {
+    font-size: 13px;
+  }
+
+  .settings-desc {
+    font-size: 11px;
+  }
+
+  .form-input {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .btn-primary {
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  .drawer {
+    width: 260px;
+  }
+
+  .drawer-item {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  .notification {
+    font-size: 12px;
+    padding: 8px 14px;
+    max-width: 92vw;
+  }
+
+  .modal {
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .perj-btn {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}
+
+/* Medium mobile phones (481px - 768px) */
+@media (min-width: 481px) and (max-width: 768px) {
+  .page-content {
+    padding: 18px;
+  }
+
+  .nfc-ring-outer {
+    width: 200px;
+    height: 200px;
+  }
+
+  .nfc-core {
+    width: 110px;
+    height: 110px;
+  }
+
+  .stats-overview {
+    gap: 10px;
+  }
+
+  .drawer {
+    width: 280px;
+  }
+}
+
+/* Tablets and larger phones (769px - 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .page-content {
+    max-width: 600px;
+  }
+
+  .modal {
+    max-width: 600px;
+  }
+
+  .stats-overview {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .drawer {
+    width: 300px;
+  }
+}
+
+/* Large tablets and small desktops (1025px+) */
+@media (min-width: 1025px) {
+  .page-content {
+    max-width: 640px;
+  }
+
+  .modal {
+    max-width: 640px;
+  }
+
+  .drawer {
+    width: 320px;
+  }
+}
+
+/* Landscape orientation on mobile */
+@media (max-height: 500px) and (orientation: landscape) {
+  .nfc-zone {
+    padding: 20px 16px;
+  }
+
+  .nfc-ring-outer {
+    width: 140px;
+    height: 140px;
+  }
+
+  .nfc-core {
+    width: 80px;
+    height: 80px;
+  }
+
+  .nfc-icon {
+    font-size: 22px;
+  }
+
+  .nfc-instruction {
+    margin-top: 16px;
+  }
+
+  .nfc-instruction-title {
+    font-size: 15px;
+  }
+
+  .today-stats {
+    margin-bottom: 12px;
+  }
+}
+
+/* Very small screens (320px and below) */
+@media (max-width: 320px) {
+  .topbar {
+    padding: 0 8px;
+  }
+
+  .brand-name {
+    font-size: 14px;
+  }
+
+  .sync-btn {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .time-chip {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+
+  .page-content {
+    padding: 12px;
+  }
+
+  .nfc-ring-outer {
+    width: 150px;
+    height: 150px;
+  }
+
+  .nfc-core {
+    width: 85px;
+    height: 85px;
+  }
+
+  .stat-mini-num {
+    font-size: 20px;
+  }
+
+  .stat-card-num {
+    font-size: 22px;
+  }
+}
 </style>
 </head>
 <body>
@@ -1767,24 +2152,6 @@ function showTapResult(type, icon, name, detail, extra) {
   document.getElementById('tapClass').textContent = detail;
   clearTimeout(el._timer);
   el._timer = setTimeout(() => el.classList.remove('show'), 5000);
-}
-
-// ─────────────────────────────────────────────
-// DEMO SIMULATION (tap button on screen)
-// ─────────────────────────────────────────────
-let demoIdx = 0;
-document.addEventListener('keydown', e => {
-  if (e.key === ' ' || e.key === 'Enter') simulateTap();
-});
-
-// Touch anywhere on NFC core to demo
-document.getElementById('nfcCore').addEventListener('click', simulateTap);
-
-function simulateTap() {
-  if (students.length === 0) return;
-  const student = students[demoIdx % students.length];
-  demoIdx++;
-  processNfcTap(student.nfcId);
 }
 
 // ─────────────────────────────────────────────
