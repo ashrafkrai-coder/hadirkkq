@@ -1448,7 +1448,7 @@ body.drawer-open {
       </div>
 
       <!-- NFC Zone -->
-      <div class="nfc-zone">
+      <div class="nfc-zone" id="nfcZone" title="Klik untuk mulakan pengimbasan NFC">
         <div class="nfc-ring-outer">
           <div class="nfc-ripple"></div>
           <div class="nfc-ripple"></div>
@@ -1459,8 +1459,9 @@ body.drawer-open {
           </div>
         </div>
         <div class="nfc-instruction">
-          <div class="nfc-instruction-title">Dekatkan Kad Pelajar</div>
+          <div class="nfc-instruction-title" id="nfcTitle">Dekatkan Kad Pelajar</div>
           <div class="nfc-instruction-sub">Gunakan kad Q-Tracker yang sama<br>untuk daftar kehadiran</div>
+          <button class="sync-btn" id="startNfcBtn" onclick="startNFCFromUserGesture(event)" style="margin-top:12px">📡 Mulakan NFC</button>
         </div>
       </div>
 
@@ -2064,25 +2065,54 @@ updateSessionBar();
 let nfcReader = null;
 let nfcActive = false;
 
+function normalizeNfcId(id) {
+  return (id || '').replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+}
+
+async function startNFCFromUserGesture(e) {
+  e.stopPropagation();
+  if (nfcActive) {
+    showNotification('ℹ️ NFC sudah aktif', 'info');
+    return;
+  }
+  await startNFC();
+}
+
 async function startNFC() {
   if (!('NDEFReader' in window)) {
-    // Simulate mode for demo
-    console.log('NFC API tidak tersedia — mod simulasi aktif');
+    showNotification('⚠️ NFC API tidak disokong pada pelayar ini. Sila gunakan Chrome Android.', 'error');
     return;
   }
   try {
     nfcReader = new NDEFReader();
     await nfcReader.scan();
     nfcActive = true;
+    document.getElementById('startNfcBtn').style.display = 'none';
+    document.getElementById('nfcTitle').textContent = 'NFC Aktif — Dekatkan Kad';
+    showNotification('✅ NFC dibuka — Dekatkan kad pelajar', 'success');
+    
     nfcReader.addEventListener('reading', ({ serialNumber, message }) => {
       const nfcId = serialNumber || extractNfcText(message);
+      if (!nfcId || nfcId === 'UNKNOWN') {
+        showNotification('⚠️ Kad terdeteksi tapi tiada data yang boleh dibaca', 'error');
+        return;
+      }
       processNfcTap(nfcId);
     });
+    
     nfcReader.addEventListener('readingerror', () => {
       showNotification('❌ Gagal baca kad NFC', 'error');
     });
   } catch(err) {
     console.warn('NFC error:', err);
+    nfcActive = false;
+    document.getElementById('startNfcBtn').style.display = 'inline-flex';
+    document.getElementById('nfcTitle').textContent = 'Dekatkan Kad Pelajar';
+    if (err.name === 'NotAllowedError') {
+      showNotification('⚠️ Kebenaran NFC ditolak. Sila tolak persetujan NFC.', 'error');
+    } else {
+      showNotification('❌ Gagal memulakan NFC: ' + (err.message || err), 'error');
+    }
   }
 }
 
@@ -2090,7 +2120,8 @@ function extractNfcText(message) {
   for (const rec of message.records) {
     if (rec.recordType === 'text') {
       const d = new TextDecoder();
-      return d.decode(rec.data);
+      const text = d.decode(rec.data);
+      if (text && text.trim()) return text.trim();
     }
   }
   return 'UNKNOWN';
@@ -2104,7 +2135,7 @@ function processNfcTap(nfcId) {
     return;
   }
 
-  const student = students.find(s => s.nfcId === nfcId);
+  const student = students.find(s => normalizeNfcId(s.nfcId) === normalizeNfcId(nfcId));
   const sessionKey = `${currentSession.perjumpaan}_${currentSession.tarikh}`;
 
   if (!student) {
@@ -2719,8 +2750,12 @@ function showNotification(msg, type = 'info') {
 // INIT
 // ─────────────────────────────────────────────
 initStatsPage();
-startNFC();
 updateQueueBadge();
+
+// Demo / simulation (padam jika tidak mahukan)
+window.demoSimulateNfc = function(nfcId) {
+  processNfcTap(nfcId);
+};
 
 // Cuba flush queue bila app mula (kalau ada internet)
 if (navigator.onLine && syncQueue.length > 0 && scriptUrl) {
